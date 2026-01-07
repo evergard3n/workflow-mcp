@@ -1,42 +1,91 @@
+# 🤖 Workflow MCP Server - MindX Challenge
 
-# 3-Day Fresher Engineering Automation Challenge
+This project is a submission to the MindX 3-Day Fresher Engineering Automation Challenge.
 
-## Objective
-Identify and implement a small project that helps automate, optimize, or improve your own workflow as an Engineer. The project should target something that reduces manual work, simplifies repetitive tasks, or uses AI/MCP to enhance your daily efficiency.
+## Overview
 
-## Duration
-3 Days
+**Workflow problem:** Intern/Fresher Developers does not know how to structurely write a Merge Request (MR) title and description, and Reviewers have to manually scrolling through diffs to find notable changes.
 
-## Expectations
+**Idea:** An automation tool that can generate a summary Title & Description for a Merge Request, and notify Reviewers about the new Merge Request. Reviewers can have a quick overview of the changes and can easily find the notable changes.
 
-- Pick a problem area from your current workflow that causes friction or consumes time.
-- Propose a small automation, tool, or AI-based solution to address that problem.
-- Build a working prototype or script that demonstrates the solution.
-- Prepare a short demo or walkthrough of what you built.
-- If you are unsure or stuck on ideas, you may pick from the default challenge ideas below.
+**Solution:** A MCP Server with GitLab and Slack integration. This server provides tools that LLM can get the diffs information from GitLab and generate a summary Title & Description for a Merge Request, and even create a Merge Request on their behalf. After that, the server will notify Reviewers about the new Merge Request, with the summary that reviewers can understand the context at a glance.
 
-## Default Challenge Ideas (Optional)
+## 🚀 Features
 
-- Email to Task Converter - Turn flagged emails into tasks automatically.
-- Meeting Summary Extractor - Auto-generate action items from MS Teams or Zoom meeting transcripts.
-- Daily Standup Generator - Draft your daily standup update using data from Git, Jira, or MS Teams.
-- Code Review Reminder Bot - Get reminders for pending pull request reviews.
-- Code Snippet Organizer with Search - Save and search your personal code snippets.
-- User Story Auto-Breaker - Break large user stories into tasks based on rules.
-- MS Teams to Knowledge Base Bridge - Suggest good discussions from MS Teams for the knowledge base.
-- Personal Notes MCP - Manage and search personal notes using MCP.
-- AI PR Reviewer - AI reviews pull requests based on your custom rules.
-- Team Alerts Summarizer (MS Teams) - Summarize noisy alerts and send clean updates via MS Teams.
+The server provides a suite of tools for **GitLab and Slack integration**:
 
-## Deliverable
+### 🦊 GitLab Integration
 
-- Working prototype (script, bot, integration, etc.)
-- Short demo (video, live walkthrough, or documentation)
-- Reflection on how this project helps your workflow
+- **`gitlab_get_branches`**: List all branches in the repository.
+- **`gitlab_search_branch_name`**: Search for branches by name.
+- **`gitlab_create_mr`**: Create a new Merge Request.
+- **`gitlab_create_mr_content`**: Generate a summary Title & Description for a Merge Request by analyzing the diff between two branches (uses AI).
+- **`gitlab_check_mr_status`**: Check the status of an MR (with retry logic).
 
-## Goal
+### 💬 Slack Integration
 
-Learn to take initiative, solve practical problems, and build useful workflow tools with automation and AI.
+- **`slack_list_channels`**: List available public Slack channels.
+- **`slack_send_mr_message`**: Post a formatted notification about a new Merge Request to a specific Slack channel.
 
-## Deadline
-3 days from project start.
+## ⚙️ Connect to this MCP Server
+
+The server uses **HTTP headers** to pass configuration per request. This is ideal for secure usage where secrets are passed from the client.
+
+### Required Headers
+
+- **`x-gitlab-token`**: Personal Access Token for GitLab API
+- **`x-gitlab-project-id`**: Numeric ID of your GitLab Project
+- **`x-gitlab-url`**: Base URL (default: `https://gitlab.com/api/v4`)
+- **`x-slack-token`**: Slack Bot User OAuth Token
+- **`x-openrouter-key`**: API Key for AI generation tools
+
+GitLab Personal Access Token can be generated from [here](https://gitlab.com/profile/personal_access_tokens).
+Slack Bot User OAuth Token can be generated from [here](https://api.slack.com/apps).
+
+## 🔌 How to Connect (Locally)
+
+### 1. Install Dependencies
+
+Run one of the following commands:
+
+```bash
+npm install
+# or
+pnpm install
+# or
+bun install
+```
+
+### 2. Start the Server
+
+Start the development server (default port 3000):
+
+```bash
+npm run dev
+# or
+bun run dev
+```
+
+### 3. Connect via MCP Client
+
+Configure your MCP client (like Claude Desktop, Visual Studio Code, Cursor or any Streamable HTTP supporting client of your choice) by adding this to your configuration file (e.g., `mcp_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "nextjs-mcp": {
+      "url": "http://localhost:3000/mcp",
+      "headers": {
+        "x-gitlab-token": "glpat-YOUR_TOKEN",
+        "x-gitlab-project-id": "123456",
+        "x-slack-token": "xoxb-YOUR_TOKEN"
+      }
+    }
+  }
+}
+```
+
+## Future Work
+
+- [ ] Deploy to a server, like Vercel.
+- [ ] Add more tools for GitLab and Slack integration.
