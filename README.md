@@ -4,7 +4,7 @@ This project is a submission to the MindX 3-Day Fresher Engineering Automation C
 
 ## Overview
 
-**Workflow problem:** Intern/Fresher Developers does not know how to structurely write a Merge Request (MR) title and description, and Reviewers have to manually scrolling through diffs to find notable changes.
+**Workflow problem:** Intern/Fresher Developers are not familiar with how to structurely write a Merge Request (MR) title and description, and Reviewers have to manually scrolling through diffs to find notable changes.
 
 **Idea:** An automation tool that can generate a summary Title & Description for a Merge Request, and notify Reviewers about the new Merge Request. Reviewers can have a quick overview of the changes and can easily find the notable changes.
 
@@ -97,4 +97,4 @@ Please note that each client would have different way to configure the MCP serve
 
 - [ ] Deploy to a server, like Vercel.
 - [ ] Add more tools for GitLab and Slack integration.
-- [ ] GitHub support.
+- [ ] Add GitHub support.
