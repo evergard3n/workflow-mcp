@@ -36,13 +36,16 @@ The server uses **HTTP headers** to pass configuration per request. This is idea
 - **`x-gitlab-token`**: Personal Access Token for GitLab API
 - **`x-gitlab-project-id`**: Numeric ID of your GitLab Project
 - **`x-gitlab-url`**: Base URL (default: `https://gitlab.com/api/v4`)
-- **`x-slack-token`**: Slack Bot User OAuth Token
+- **`x-slack-bot-token`**: Slack Bot User OAuth Token
+- **`x-slack-token-id`**: Slack Token ID
 - **`x-openrouter-key`**: API Key for AI generation tools
 
 GitLab Personal Access Token can be generated from [here](https://gitlab.com/profile/personal_access_tokens).
 Slack Bot User OAuth Token can be generated from [here](https://api.slack.com/apps).
 
 ## 🔌 How to Connect (Locally)
+
+Currently this server is only available locally, although I already finished preparations for deploying on Vercel. For now, you can run a local instance of this server by following the steps below:
 
 ### 1. Install Dependencies
 
@@ -73,19 +76,25 @@ Configure your MCP client (like Claude Desktop, Visual Studio Code, Cursor or an
 ```json
 {
   "mcpServers": {
-    "nextjs-mcp": {
-      "url": "http://localhost:3000/mcp",
+    "workflow-mcp": {
+      "serverUrl": "http://localhost:3000/mcp",
       "headers": {
-        "x-gitlab-token": "glpat-YOUR_TOKEN",
-        "x-gitlab-project-id": "123456",
-        "x-slack-token": "xoxb-YOUR_TOKEN"
+        "x-slack-bot-token": "xxxxx",
+        "x-slack-token-id": "xxxxx",
+        "x-gitlab-token": "xxxxx",
+        "x-gitlab-project-id": "xxxxx",
+        "x-gitlab-api-url": "https://gitlab.com/api/v4",
+        "x-openrouter-api-key": "xxxxx"
       }
     }
   }
 }
 ```
 
+Please note that each client would have different way to configure the MCP server. Please refer to the documentation of your MCP client for more information.
+
 ## Future Work
 
 - [ ] Deploy to a server, like Vercel.
 - [ ] Add more tools for GitLab and Slack integration.
+- [ ] GitHub support.
