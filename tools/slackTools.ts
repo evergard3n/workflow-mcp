@@ -1,5 +1,6 @@
 import { WebClient } from "@slack/web-api";
 import { SLACK_BOT_TOKEN } from "../helpers/env";
+import { MergeRequest } from "@/helpers/interfaces";
 
 const client = new WebClient(SLACK_BOT_TOKEN);
 
@@ -50,4 +51,21 @@ export async function postMessage(
     console.error("Error posting message:", error);
     throw new Error(`Failed to post message to ${channelId}`);
   }
+}
+
+export async function sendMergeRequestToSlack({
+  mr,
+  channel,
+}: {
+  mr: MergeRequest;
+  channel: string;
+}) {
+  const message = `
+    New Merge Request Created: ${mr.title}\n
+    By: ${mr.author.username}\n
+    Source: ${mr.source_branch} -> Target: ${mr.target_branch}\n
+    Link: ${mr.web_url}\n
+  `;
+
+  await postMessage(channel, message);
 }

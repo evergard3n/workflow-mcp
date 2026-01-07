@@ -1,6 +1,8 @@
 import axios from "axios";
 import { GITLAB_TOKEN, GITLAB_URL, GITLAB_PROJECT_ID } from "../helpers/env";
-import { generate } from "./openrouterFunction";
+import { generate, generateStructured } from "./openrouterFunction";
+import { mrTicketSchema } from "@/helpers/schemas";
+import { Branch, MergeRequest } from "@/helpers/interfaces";
 
 const client = axios.create({
   baseURL: GITLAB_URL || "https://gitlab.com/api/v4",
@@ -9,13 +11,6 @@ const client = axios.create({
   },
 });
 
-export interface MergeRequest {
-  iid: number;
-  title: string;
-  source_branch: string;
-  web_url: string;
-}
-
 export interface Diff {
   new_path: string;
   diff: string;
@@ -23,13 +18,15 @@ export interface Diff {
 
 export async function queryMRsWithParams(
   state: "opened" | "closed" | "merged" | "all",
-  limit: number = 5
+  limit: number = 5,
+  scope: "assigned_to_me" | "created_by_me" | "all" = "assigned_to_me"
 ): Promise<MergeRequest[]> {
   try {
     const response = await client.get(
       `/projects/${GITLAB_PROJECT_ID}/merge_requests`,
       {
         params: {
+          scope,
           limit,
           state,
         },
@@ -49,7 +46,8 @@ export async function queryMRsWithParams(
 }
 
 export async function queryPersonalMRs(
-  state: string = "opened"
+  state: string = "opened",
+  limit: number = 5
 ): Promise<MergeRequest[]> {
   try {
     const response = await client.get(
@@ -58,6 +56,7 @@ export async function queryPersonalMRs(
         params: {
           scope: "assigned_to_me",
           state,
+          limit,
         },
       }
     );
@@ -86,29 +85,239 @@ export async function getMRDiff(mrIid: number | string): Promise<Diff[]> {
     }));
   } catch (error) {
     console.error("Error fetching MR diffs:", error);
-    throw new Error(`Failed to fetch diffs for MR ${mrIid}`);
+    throw new Error(`Failed to fetch diffs for MR ${mrIid}.`);
   }
 }
 
-export async function summarizeMRDiff(mrIid: number | string): Promise<string> {
-  const diffs = await getMRDiff(mrIid);
+export async function summarizeMRDiff(
+  jiraTicket: string = "",
+  fromBranch: string,
+  toBranch: string
+): Promise<{ title: string; description: string }> {
+  const diffs = await getBranchDiff(fromBranch, toBranch);
+
+  if (!diffs || diffs.length === 0) {
+    throw new Error(
+      `No changes detected between ${fromBranch} and ${toBranch}. The branches might be identical or the source branch is fully merged.`
+    );
+  }
+
   const diffString = diffs
     .map((d) => `File: ${d.new_path}\n${d.diff}`)
     .join("\n\n");
 
-  const prompt = `Bạn là một trợ lý Dev thông minh. Nhiệm vụ của bạn là viết một thông báo ngắn gọn gửi lên Slack về Pull Request này dựa trên git diff.
+  const prompt = `You are a serious and smart Dev assistant. Your task is to write a merge request ticket based on the git diff.
       
-      Yêu cầu định dạng (Bắt buộc tuân thủ):
-      1. Ngôn ngữ: Tiếng Việt, văn phong chuyên nghiệp nhưng ngắn gọn (telegraphic style).
-      2. Độ dài: Tối đa 4-5 dòng. Không liệt kê tên file cụ thể trừ khi cực kỳ cần thiết.
-      3. Cấu trúc:
-         - Dòng 1: [Emoji loại thay đổi] Tiêu đề tóm tắt (Ví dụ: 🐛 Fix bug login, ✨ Thêm nút Logout).
-         - Dòng 2-4: Các gạch đầu dòng tóm tắt thay đổi kỹ thuật (Gộp các thay đổi nhỏ lại).
-         - Dòng cuối: ⚠️ Cảnh báo rủi ro (Breaking Change/Migration) nếu có. Đặc biệt cần thiết nếu bạn phát hiện ra trong diff có nội dung bất hợp lý.
+      Requirements (MUST FOLLOW):
+      1. Language: English, professional but concise (telegraphic style).
+      2. Structure:
+        - Title: A concise title, less than 50 characters, must convey the impact of the change. You should follow this format: [fix|feature|refactor|docs|style|test|chore] Summary title (Example: [fix] Fix bug login, [feature] Add logout button).
+        - Description: Containing 3 parts:
+            - Summary: A concise summary of the change, showing the context of the change, what it does, and how it impact the system. You should write about 10 words. 
+            - Notable changes: A list of notable changes, at most 5 changes. Only pick changes with the most impact, showing where it is located and what it does. With each change, write about 20 words
 
-      ĐẶC BIỆT QUAN TRỌNG: CHỈ GỬI NỘI DUNG ĐỊNH DẠNG TRÊN, KHÔNG GỬI THÊM NỘI DUNG KHÁC.    
-      Nội dung Diff để xử lý:
+      NOTE: ONLY SEND THE CONTENT DEFINED ABOVE, DO NOT SEND ANY ADDITIONAL CONTENT.    
+      Diff content:
       ${diffString}`;
 
-  return generate({ prompt });
+  const generatedTicket = await generateStructured({
+    schema: mrTicketSchema,
+    prompt,
+  });
+  const finalMergeRequest = {
+    title: generatedTicket.title,
+    description: `
+## 📝 Summary
+${generatedTicket.description.summary}
+
+${
+  jiraTicket &&
+  `## 📝 Jira ticket
+${jiraTicket}`
+}
+
+## 🛠 Notable Changes
+${generatedTicket.description.notableChanges.join("\n")}
+
+## ✅ Checklist
+- [ ] Self-review code
+- [ ] Unit tests updated
+- [ ] No breaking changes
+`,
+  };
+
+  return finalMergeRequest;
+}
+
+// export async function getPersonalLastestPRDiff(): Promise<string> {
+//   const mrs = await queryPersonalMRs("opened", 1);
+//   const mrIid = mrs[0].iid;
+//   return summarizeMRDiff(mrIid);
+// }
+
+/**
+ * Find the nearest common ancestor (Merge Base)
+ */
+export async function getMergeBase(sourceBranch: string, targetBranch: string) {
+  try {
+    // Manually construct query string to ensure refs[]= literals (avoid encoding brackets)
+    const query = `refs[]=${encodeURIComponent(
+      sourceBranch
+    )}&refs[]=${encodeURIComponent(targetBranch)}`;
+
+    const response = await client.get(
+      `/projects/${GITLAB_PROJECT_ID}/repository/merge_base?${query}`
+    );
+
+    return response.data.id; // Returns Commit Hash
+  } catch (error) {
+    console.error("Error finding merge base:", error);
+    throw new Error("Failed to find merge base");
+  }
+}
+
+export async function getBranchDiff(
+  sourceBranch: string,
+  targetBranch: string
+): Promise<Diff[]> {
+  try {
+    // Step 1: Find merge base
+    const mergeBaseId = await getMergeBase(sourceBranch, targetBranch);
+
+    if (!mergeBaseId) {
+      throw new Error(
+        "Could not find merge base between branches (unrelated histories?)"
+      );
+    }
+
+    // Step 2: Compare from Merge Base -> Source Branch Tip
+    const response = await client.get(
+      `/projects/${GITLAB_PROJECT_ID}/repository/compare`,
+      {
+        params: {
+          from: mergeBaseId,
+          to: sourceBranch,
+        },
+      }
+    );
+
+    return response.data.diffs.map((diff: any) => ({
+      new_path: diff.new_path,
+      diff: diff.diff,
+      is_new: diff.new_file,
+      is_deleted: diff.deleted_file,
+    }));
+  } catch (error) {
+    console.error("Error fetching branch diff:", error);
+    throw new Error(
+      `Failed to fetch diff between ${sourceBranch} and ${targetBranch}. Maybe the branch name isn't correct. Run search branch tool to check the correct name.`
+    );
+  }
+}
+
+export async function createMergeRequest(
+  sourceBranch: string,
+  targetBranch: string,
+  title: string,
+  description: string = ""
+): Promise<MergeRequest> {
+  try {
+    const response = await client.post(
+      `/projects/${GITLAB_PROJECT_ID}/merge_requests`,
+      {
+        source_branch: sourceBranch,
+        target_branch: targetBranch,
+        title,
+        description,
+      }
+    );
+
+    const mr = response.data;
+    return {
+      iid: mr.iid,
+      title: mr.title,
+      source_branch: mr.source_branch,
+      target_branch: mr.target_branch,
+      web_url: mr.web_url,
+      author: {
+        username: mr.author.username,
+      },
+    };
+  } catch (error) {
+    console.error("Error creating MR:", error);
+    throw new Error("Failed to create merge request");
+  }
+}
+
+export async function getMRStatusWithRetry(mrIid: number): Promise<{
+  status: string;
+  has_conflicts: boolean;
+}> {
+  let retries = 5;
+  while (retries > 0) {
+    try {
+      const response = await client.get(
+        `/projects/${GITLAB_PROJECT_ID}/merge_requests/${mrIid}`
+      );
+      const mr = response.data;
+      const status = mr.merge_status;
+
+      if (status !== "checking" && status !== "cannot_be_merged_rechecking") {
+        return {
+          status,
+          has_conflicts: mr.has_conflicts,
+        };
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      retries--;
+    } catch (error) {
+      console.error("Error fetching MR status:", error);
+      throw new Error(`Failed to check status for MR ${mrIid}`);
+    }
+  }
+  throw new Error(`MR ${mrIid} is stuck in checking state`);
+}
+
+export async function getAllBranches(): Promise<Branch[]> {
+  try {
+    const response = await client.get(
+      `/projects/${GITLAB_PROJECT_ID}/repository/branches`
+    );
+
+    return response.data.map((branch: any) => ({
+      name: branch.name,
+      merged: branch.merged,
+      protected: branch.protected,
+      default: branch.default,
+      web_url: branch.web_url,
+    }));
+  } catch (error) {
+    console.error("Error fetching branches:", error);
+    throw new Error("Failed to fetch branches");
+  }
+}
+
+export async function searchBranches(searchTerm: string): Promise<Branch[]> {
+  try {
+    const response = await client.get(
+      `/projects/${GITLAB_PROJECT_ID}/repository/branches`,
+      {
+        params: {
+          search: searchTerm,
+        },
+      }
+    );
+
+    return response.data.map((branch: any) => ({
+      name: branch.name,
+      merged: branch.merged,
+      protected: branch.protected,
+      default: branch.default,
+      web_url: branch.web_url,
+    }));
+  } catch (error) {
+    console.error(`Error searching branches for "${searchTerm}":`, error);
+    throw new Error(`Failed to search branches for "${searchTerm}"`);
+  }
 }
