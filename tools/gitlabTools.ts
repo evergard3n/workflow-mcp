@@ -3,13 +3,19 @@ import { GITLAB_TOKEN, GITLAB_URL, GITLAB_PROJECT_ID } from "../helpers/env";
 import { generate, generateStructured } from "./openrouterFunction";
 import { mrTicketSchema } from "@/helpers/schemas";
 import { Branch, MergeRequest } from "@/helpers/interfaces";
+import { RequestConfig } from "../helpers/context";
 
-const client = axios.create({
-  baseURL: GITLAB_URL || "https://gitlab.com/api/v4",
-  headers: {
-    "PRIVATE-TOKEN": GITLAB_TOKEN,
-  },
-});
+const getClient = (config?: RequestConfig) => {
+  return axios.create({
+    baseURL: config?.gitlabUrl || GITLAB_URL || "https://gitlab.com/api/v4",
+    headers: {
+      "PRIVATE-TOKEN": config?.gitlabToken || GITLAB_TOKEN,
+    },
+  });
+};
+
+const getProjectId = (config?: RequestConfig) =>
+  config?.gitlabProjectId || GITLAB_PROJECT_ID;
 
 export interface Diff {
   new_path: string;
@@ -19,11 +25,13 @@ export interface Diff {
 export async function queryMRsWithParams(
   state: "opened" | "closed" | "merged" | "all",
   limit: number = 5,
-  scope: "assigned_to_me" | "created_by_me" | "all" = "assigned_to_me"
+  scope: "assigned_to_me" | "created_by_me" | "all" = "assigned_to_me",
+  config?: RequestConfig
 ): Promise<MergeRequest[]> {
   try {
+    const client = getClient(config);
     const response = await client.get(
-      `/projects/${GITLAB_PROJECT_ID}/merge_requests`,
+      `/projects/${getProjectId(config)}/merge_requests`,
       {
         params: {
           scope,
@@ -47,11 +55,13 @@ export async function queryMRsWithParams(
 
 export async function queryPersonalMRs(
   state: string = "opened",
-  limit: number = 5
+  limit: number = 5,
+  config?: RequestConfig
 ): Promise<MergeRequest[]> {
   try {
+    const client = getClient(config);
     const response = await client.get(
-      `/projects/${GITLAB_PROJECT_ID}/merge_requests`,
+      `/projects/${getProjectId(config)}/merge_requests`,
       {
         params: {
           scope: "assigned_to_me",
@@ -73,10 +83,14 @@ export async function queryPersonalMRs(
   }
 }
 
-export async function getMRDiff(mrIid: number | string): Promise<Diff[]> {
+export async function getMRDiff(
+  mrIid: number | string,
+  config?: RequestConfig
+): Promise<Diff[]> {
   try {
+    const client = getClient(config);
     const response = await client.get(
-      `/projects/${GITLAB_PROJECT_ID}/merge_requests/${mrIid}/diffs`
+      `/projects/${getProjectId(config)}/merge_requests/${mrIid}/diffs`
     );
 
     return response.data.map((diff: any) => ({
@@ -92,9 +106,10 @@ export async function getMRDiff(mrIid: number | string): Promise<Diff[]> {
 export async function summarizeMRDiff(
   jiraTicket: string = "",
   fromBranch: string,
-  toBranch: string
+  toBranch: string,
+  config?: RequestConfig
 ): Promise<{ title: string; description: string }> {
-  const diffs = await getBranchDiff(fromBranch, toBranch);
+  const diffs = await getBranchDiff(fromBranch, toBranch, config);
 
   if (!diffs || diffs.length === 0) {
     throw new Error(
@@ -120,6 +135,8 @@ export async function summarizeMRDiff(
       Diff content:
       ${diffString}`;
 
+  // TODO: Update generateStructured to accept config for OpenRouter key if needed
+  // For now pass config logic is implicit or relies on globally available key if OpenRouter function isn't updated
   const generatedTicket = await generateStructured({
     schema: mrTicketSchema,
     prompt,
@@ -149,24 +166,23 @@ ${generatedTicket.description.notableChanges.join("\n")}
   return finalMergeRequest;
 }
 
-// export async function getPersonalLastestPRDiff(): Promise<string> {
-//   const mrs = await queryPersonalMRs("opened", 1);
-//   const mrIid = mrs[0].iid;
-//   return summarizeMRDiff(mrIid);
-// }
-
 /**
  * Find the nearest common ancestor (Merge Base)
  */
-export async function getMergeBase(sourceBranch: string, targetBranch: string) {
+export async function getMergeBase(
+  sourceBranch: string,
+  targetBranch: string,
+  config?: RequestConfig
+) {
   try {
+    const client = getClient(config);
     // Manually construct query string to ensure refs[]= literals (avoid encoding brackets)
     const query = `refs[]=${encodeURIComponent(
       sourceBranch
     )}&refs[]=${encodeURIComponent(targetBranch)}`;
 
     const response = await client.get(
-      `/projects/${GITLAB_PROJECT_ID}/repository/merge_base?${query}`
+      `/projects/${getProjectId(config)}/repository/merge_base?${query}`
     );
 
     return response.data.id; // Returns Commit Hash
@@ -178,11 +194,13 @@ export async function getMergeBase(sourceBranch: string, targetBranch: string) {
 
 export async function getBranchDiff(
   sourceBranch: string,
-  targetBranch: string
+  targetBranch: string,
+  config?: RequestConfig
 ): Promise<Diff[]> {
   try {
+    const client = getClient(config);
     // Step 1: Find merge base
-    const mergeBaseId = await getMergeBase(sourceBranch, targetBranch);
+    const mergeBaseId = await getMergeBase(sourceBranch, targetBranch, config);
 
     if (!mergeBaseId) {
       throw new Error(
@@ -192,7 +210,7 @@ export async function getBranchDiff(
 
     // Step 2: Compare from Merge Base -> Source Branch Tip
     const response = await client.get(
-      `/projects/${GITLAB_PROJECT_ID}/repository/compare`,
+      `/projects/${getProjectId(config)}/repository/compare`,
       {
         params: {
           from: mergeBaseId,
@@ -219,11 +237,13 @@ export async function createMergeRequest(
   sourceBranch: string,
   targetBranch: string,
   title: string,
-  description: string = ""
+  description: string = "",
+  config?: RequestConfig
 ): Promise<MergeRequest> {
   try {
+    const client = getClient(config);
     const response = await client.post(
-      `/projects/${GITLAB_PROJECT_ID}/merge_requests`,
+      `/projects/${getProjectId(config)}/merge_requests`,
       {
         source_branch: sourceBranch,
         target_branch: targetBranch,
@@ -249,15 +269,19 @@ export async function createMergeRequest(
   }
 }
 
-export async function getMRStatusWithRetry(mrIid: number): Promise<{
+export async function getMRStatusWithRetry(
+  mrIid: number,
+  config?: RequestConfig
+): Promise<{
   status: string;
   has_conflicts: boolean;
 }> {
+  const client = getClient(config);
   let retries = 5;
   while (retries > 0) {
     try {
       const response = await client.get(
-        `/projects/${GITLAB_PROJECT_ID}/merge_requests/${mrIid}`
+        `/projects/${getProjectId(config)}/merge_requests/${mrIid}`
       );
       const mr = response.data;
       const status = mr.merge_status;
@@ -279,10 +303,13 @@ export async function getMRStatusWithRetry(mrIid: number): Promise<{
   throw new Error(`MR ${mrIid} is stuck in checking state`);
 }
 
-export async function getAllBranches(): Promise<Branch[]> {
+export async function getAllBranches(
+  config?: RequestConfig
+): Promise<Branch[]> {
   try {
+    const client = getClient(config);
     const response = await client.get(
-      `/projects/${GITLAB_PROJECT_ID}/repository/branches`
+      `/projects/${getProjectId(config)}/repository/branches`
     );
 
     return response.data.map((branch: any) => ({
@@ -298,10 +325,14 @@ export async function getAllBranches(): Promise<Branch[]> {
   }
 }
 
-export async function searchBranches(searchTerm: string): Promise<Branch[]> {
+export async function searchBranches(
+  searchTerm: string,
+  config?: RequestConfig
+): Promise<Branch[]> {
   try {
+    const client = getClient(config);
     const response = await client.get(
-      `/projects/${GITLAB_PROJECT_ID}/repository/branches`,
+      `/projects/${getProjectId(config)}/repository/branches`,
       {
         params: {
           search: searchTerm,
