@@ -140,6 +140,7 @@ export async function summarizeMRDiff(
   const generatedTicket = await generateStructured({
     schema: mrTicketSchema,
     prompt,
+    apiKey: config?.openRouterApiKey,
   });
   const finalMergeRequest = {
     title: generatedTicket.title,

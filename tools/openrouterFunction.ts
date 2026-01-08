@@ -8,15 +8,17 @@ import { zodToJsonSchema } from "zod-to-json-schema";
  */
 export async function generate({
   prompt,
+  apiKey,
 }: {
   prompt: string;
+  apiKey?: string;
 }): Promise<string> {
   const response = await fetch(
     "https://openrouter.ai/api/v1/chat/completions",
     {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${OPENROUTER_API_KEY}`,
+        Authorization: `Bearer ${apiKey || OPENROUTER_API_KEY}`,
         "HTTP-Referer": "https://github.com/yourusername/mcp-thesis",
         "X-Title": "MCP Thesis - Use Case Management",
         "Content-Type": "application/json",
@@ -42,9 +44,11 @@ export async function generate({
 export async function generateStructured<T extends z.ZodType>({
   prompt,
   schema,
+  apiKey,
 }: {
   prompt: string;
   schema: T;
+  apiKey?: string;
 }): Promise<z.infer<T>> {
   const jsonSchema = zodToJsonSchema(schema);
 
@@ -53,7 +57,7 @@ export async function generateStructured<T extends z.ZodType>({
     {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${OPENROUTER_API_KEY}`,
+        Authorization: `Bearer ${apiKey || OPENROUTER_API_KEY}`,
         "HTTP-Referer": "https://github.com/yourusername/mcp-thesis",
         "X-Title": "MCP Thesis - Use Case Management",
         "Content-Type": "application/json",

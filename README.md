@@ -1,14 +1,34 @@
 # 🤖 Workflow MCP Server - MindX Challenge
 
-This project is a submission to the MindX 3-Day Fresher Engineering Automation Challenge.
+> **Submission for:** 3-Day Fresher Engineering Automation Challenge
+> **Author:** Le The Phuong Minh
 
-## Overview
+## 📖 Overview
 
-**Workflow problem:** Intern/Fresher Developers are not familiar with how to structurely write a Merge Request (MR) title and description, and Reviewers have to manually scrolling through diffs to find notable changes.
+### The Problem
 
-**Idea:** An automation tool that can generate a summary Title & Description for a Merge Request, and notify Reviewers about the new Merge Request. Reviewers can have a quick overview of the changes and can easily find the notable changes.
+Intern and Fresher Developers often struggle with writing structured Merge Request (MR) titles and descriptions. Consequently, Reviewers have to manually scroll through diffs to understand the context, leading to wasted time and cognitive load.
 
-**Solution:** A MCP Server with GitLab and Slack integration. This server provides tools that LLM can get the diffs information from GitLab and generate a summary Title & Description for a Merge Request, and even create a Merge Request on their behalf. After that, the server will notify Reviewers about the new Merge Request, with the summary that reviewers can understand the context at a glance.
+### The Solution
+
+**Workflow MCP** is an automation tool bridging GitLab and Slack. It acts as a Model Context Protocol (MCP) Server that empowers LLMs (like Claude/Cursor) to:
+
+1.  Analyze code diffs from GitLab.
+2.  Auto-generate meaningful MR Titles & Summaries.
+3.  Create the MR on behalf of the user.
+4.  Notify Reviewers via Slack with a concise summary.
+
+## 🎥 Demo
+
+- **Video Demo:** [Link to my Demo](https://youtu.be/_PbTjLe2WJo)
+
+## 💡 Reflection & Impact
+
+### How this improves my workflow?
+
+1.  **Reduces Friction:** I no longer need to switch context between my IDE, GitLab web interface, and Slack manually.
+2.  **Standardization:** Ensures all MRs follow a consistent format with clear summaries, regardless of the developer's seniority.
+3.  **Efficiency:** Reduces the time to create an MR from ~5 minutes to seconds, and helps reviewers grasp the context immediately before reading the code.
 
 ## 🚀 Features
 

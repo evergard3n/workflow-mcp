@@ -17,6 +17,7 @@ export interface RequestConfig {
 }
 
 export function getConfig(headers: Headers): RequestConfig {
+  console.log();
   return {
     gitlabToken:
       headers.get("x-gitlab-token") ||
@@ -29,16 +30,16 @@ export function getConfig(headers: Headers): RequestConfig {
       headers.get("gitlab-project-id") ||
       GITLAB_PROJECT_ID,
     slackBotToken:
-      headers.get("x-slack-token") ||
-      headers.get("slack-token") ||
+      headers.get("x-slack-bot-token") ||
+      headers.get("slack-bot-token") ||
       SLACK_BOT_TOKEN,
     slackChannelId:
-      headers.get("x-slack-channel-id") ||
-      headers.get("slack-channel-id") ||
+      headers.get("x-slack-token-id") ||
+      headers.get("slack-token-id") ||
       SLACK_CHANNEL_ID,
     openRouterApiKey:
-      headers.get("x-openrouter-key") ||
-      headers.get("openrouter-key") ||
+      headers.get("x-openrouter-api-key") ||
+      headers.get("openrouter-api-key") ||
       OPENROUTER_API_KEY,
   };
 }
